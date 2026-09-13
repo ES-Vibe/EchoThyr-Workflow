@@ -22,7 +22,7 @@ from src.monitor.folder_watcher import FolderWatcher, PatientFolder
 from src.dicom.dicom_reader import DicomReader
 from src.dicom.sr_parser import SRParser
 from src.schema import (PositionParser, ThyroidRenderer, ThyroidGeometry,
-                        NodulePosition, build_table)
+                        NodulePosition, build_table, nodule_site)
 
 VERSION = "2.2.0"  # Added SR support (no OCR needed)
 
@@ -131,7 +131,10 @@ class EchoThyrApp:
             sr_report = None
             raw_sets = []
             needs_hybrid = False
-            measurement_text = None
+            # Le texte du compte rendu cite le siege de chaque nodule, qui
+            # n'est connu qu'a l'etape 5b. On retient donc ici *comment* le
+            # produire, et on ne le produit qu'une fois les positions faites.
+            make_text = None
 
             if sr_files:
                 sr_report, raw_sets, needs_hybrid = self.sr_parser.parse_sr_raw(
@@ -140,7 +143,7 @@ class EchoThyrApp:
 
                 if sr_report and not needs_hybrid:
                     # Thyroid-specific tool: SR has full context
-                    measurement_text = sr_report.get_formatted_text()
+                    make_text = lambda sites: sr_report.get_formatted_text(sites)
                     self.logger.info("Mode SR: outil thyroide specifique detecte")
                 elif sr_report and needs_hybrid:
                     self.logger.info("Mode HYBRIDE: outil Volume generique detecte - OCR necessaire pour contexte")
@@ -235,9 +238,9 @@ class EchoThyrApp:
 
                 matcher = HybridMatcher()
                 enriched_report = matcher.match(sr_report, raw_sets, ocr_contexts, self.logger)
-                measurement_text = enriched_report.get_formatted_text()
+                make_text = lambda sites: enriched_report.get_formatted_text(sites)
 
-            elif not measurement_text:
+            elif make_text is None:
                 # VOIE 3: OCR only (no SR)
                 source = "OCR"
                 self.logger.info("No SR found - falling back to full OCR")
@@ -251,11 +254,15 @@ class EchoThyrApp:
                     return
 
                 # Format OCR measurements as text for python-docx method
-                measurement_text = self.word_generator._format_measurements(measurements)
+                make_text = lambda sites: self.word_generator._format_measurements(
+                    measurements, sites)
 
             # --- Step 5b: Generate thyroid schema ---
             schema_path = None
             nodule_table = None
+            # Declare hors du try : le texte du compte rendu s'en sert, et un
+            # echec de schema ne doit pas le priver des sieges deja calcules.
+            nodule_positions = []
             try:
                 # Build ThyroidGeometry from SR lobe dimensions
                 geom = ThyroidGeometry()
@@ -304,7 +311,6 @@ class EchoThyrApp:
                                 nodule_ocr_contexts.append(ctx)
 
                 # Parse positions and build NodulePosition list
-                nodule_positions = []
                 position_parser = PositionParser()
 
                 if sr_report and sr_report.nodules:
@@ -370,6 +376,15 @@ class EchoThyrApp:
                 self.logger.warning(f"Schema generation failed (non-fatal): {e}")
                 schema_path = None
                 nodule_table = None
+
+            # --- Step 5c: Compte rendu redige ---
+            # Le siege cite dans la description vient des memes descripteurs
+            # que le schema et le tableau : les trois ne peuvent pas diverger.
+            sites = {n.nodule_id: nodule_site(n)
+                     for n in nodule_positions if not n.is_isthmic}
+            # `make_text` est toujours arme par l'une des trois voies ; le
+            # garde-fou conserve le comportement anterieur si aucune ne l'a fait.
+            measurement_text = make_text(sites) if make_text else None
 
             # --- Step 6: Generate Word document ---
             success = self.word_generator.generate_report_with_text(

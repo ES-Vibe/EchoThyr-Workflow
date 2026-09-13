@@ -85,8 +85,15 @@ class ThyroidReport:
         """Set isthmus measurement manually (in mm)"""
         self.isthmus_mm = value_mm
 
-    def get_formatted_text(self) -> str:
-        """Generate formatted measurement text for the report"""
+    def get_formatted_text(self, sites: Optional[Dict[int, str]] = None) -> str:
+        """Generate formatted measurement text for the report.
+
+        `sites` associe un numero de nodule a son siege redige
+        (« tiers superieur, posterieur, lateral »), tel que produit par
+        `schema.nodule_site`. Le siege vient des memes descripteurs que le
+        schema et le tableau : il n'est jamais redige une seconde fois.
+        Absent ou vide, la description retombe sur le seul cote du lobe.
+        """
         lines = []
         lines.append("• Volume thyroïdien")
 
@@ -117,11 +124,15 @@ class ThyroidReport:
             # ordre qui n'est pas celui de leurs numeros.
             for nodule in sorted(self.nodules, key=lambda n: n.nodule_id):
                 if nodule.is_isthmic:
+                    # L'isthme n'a ni etage, ni profondeur, ni lateralite :
+                    # le nommer suffit a le situer.
                     side_text = "isthme"
-                elif nodule.side == "Rt":
-                    side_text = "lobe droit"
                 else:
-                    side_text = "lobe gauche"
+                    side_text = ("lobe droit" if nodule.side == "Rt"
+                                 else "lobe gauche")
+                    site = (sites or {}).get(nodule.nodule_id, "")
+                    if site:
+                        side_text = f"{side_text} : {site}"
                 dims = f"{nodule.height:.1f} x {nodule.width:.1f} x {nodule.length:.1f} mm"
                 vol = nodule.get_volume()
                 if vol > 0:

@@ -5,7 +5,7 @@ Compatible with PowerShell version bookmark system
 """
 
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -578,8 +578,13 @@ class WordGenerator:
             bottom.set(qn('w:space'), '0')
             bottom.set(qn('w:color'), hex_color)
 
-    def _format_measurements(self, measurements: List) -> str:
-        """Format measurements into medical report text"""
+    def _format_measurements(self, measurements: List,
+                             sites: Optional[Dict[int, str]] = None) -> str:
+        """Format measurements into medical report text.
+
+        `sites` : voir ThyroidReport.get_formatted_text. Meme forme de sortie
+        dans les trois voies, donc meme parametre.
+        """
         # Separate measurements by type
         right_lobe = next((m for m in measurements
                           if m.side == "RT" and not m.nodule and not m.is_isthmus), None)
@@ -609,10 +614,12 @@ class WordGenerator:
         for nodule in nodules:
             if nodule.is_isthmus:
                 location = "isthme"
-            elif nodule.side == "RT":
-                location = "lobe droit"
             else:
-                location = "lobe gauche"
+                location = "lobe droit" if nodule.side == "RT" else "lobe gauche"
+                nod_id = int(nodule.nodule) if nodule.nodule.isdigit() else None
+                site = (sites or {}).get(nod_id, "") if nod_id else ""
+                if site:
+                    location = f"{location} : {site}"
             text += f"  - Nodule {nodule.nodule} ({location}) : {nodule.text}\r\n"
 
         text += "• Etude des ganglions (secteurs II, III, IV, VI) et du tractus thyréoglosse : 0"

@@ -115,17 +115,37 @@ du compte rendu.
 Toutes les vues ne portent pas toute l'information. Un descripteur absent d'une
 vue n'y est simplement pas représenté — ce n'est pas une omission.
 
-| Descripteur | Vue de face | Coupe longitudinale | Tableau |
-|---|---|---|---|
-| Côté (D / G) | ✅ lobe concerné | ✅ coupe concernée | ✅ colonne « Côté » |
-| Étage (SUP / MOY / INF) | ✅ hauteur | ✅ position horizontale | ✅ colonne « Siège » |
-| Profondeur (ANT / POST) | ❌ | ✅ position verticale | ✅ colonne « Siège » |
-| Latéralité (LAT / MED) | ✅ décalage horizontal | ❌ | ✅ colonne « Siège » |
-| Isthme | ✅ centre, côte à côte si plusieurs | ❌ | ✅ « Isthme » |
+| Descripteur | Vue de face | Coupe longitudinale | Tableau | Description |
+|---|---|---|---|---|
+| Côté (D / G) | ✅ lobe concerné | ✅ coupe concernée | ✅ colonne « Côté » | ✅ « lobe droit » / « lobe gauche » |
+| Étage (SUP / MOY / INF) | ✅ hauteur | ✅ position horizontale | ✅ colonne « Siège » | ✅ après le côté |
+| Profondeur (ANT / POST) | ❌ | ✅ position verticale | ✅ colonne « Siège » | ✅ après le côté |
+| Latéralité (LAT / MED) | ✅ décalage horizontal | ❌ | ✅ colonne « Siège » | ✅ après le côté |
+| Isthme | ✅ centre, côte à côte si plusieurs | ❌ | ✅ « Isthme » | ✅ « isthme » seul |
 
 La profondeur ne se lit donc **que** sur les coupes longitudinales, et la
-latéralité **que** sur la vue de face. Le tableau, lui, porte toujours
-l'information complète.
+latéralité **que** sur la vue de face. Le tableau et la description rédigée
+portent, eux, toujours l'information complète.
+
+### Le siège dans la description
+
+Chaque nodule est situé entre parenthèses, le siège suivant le côté après un
+deux-points :
+
+```
+- Nodule 1 (lobe droit : tiers supérieur, postérieur, latéral) : 12.5 x 9.1 x 8.3 mm
+```
+
+Deux cas retombent sur le côté seul, sans deux-points :
+
+- **Nodule isthmique** — l'isthme n'a ni étage, ni profondeur, ni latéralité ;
+  le nommer suffit à le situer. La ligne reste `(isthme)`.
+- **Aucun descripteur lu** — légende sans position, ou OCR qui n'a rien
+  reconnu. La ligne reste `(lobe droit)`, comme avant.
+
+Le siège est produit par `measurement_table.nodule_site()`, la fonction qui
+alimente déjà la colonne « Siège ». Description, tableau et schéma dérivent
+donc des mêmes descripteurs et ne peuvent pas se contredire.
 
 ### Décalages appliqués
 
@@ -249,12 +269,18 @@ Interprétation :
 | Latéralité | latéral *(`EXT`)* |
 | Profondeur | postérieur |
 
-Ligne produite au compte rendu :
+Ligne produite au tableau :
 
 | Nodule | Côté | Siège | Long. | Larg. | Épais. | Volume |
 |---|---|---|---|---|---|---|
 | N1 | Droit | tiers supérieur, postérieur, latéral | 12,5 | 8,3 | 9,1 | 0,49 |
 
+Ligne produite à la description :
+
+```
+- Nodule 1 (lobe droit : tiers supérieur, postérieur, latéral) : 12.5 x 9.1 x 8.3 mm (volume 0.49 ml)
+```
+
 Le siège est dérivé des mêmes descripteurs que la position sur le schéma : il
-n'est jamais saisi une seconde fois, schéma et tableau ne peuvent donc pas se
-contredire.
+n'est jamais saisi une seconde fois, schéma, tableau et description ne peuvent
+donc pas se contredire.
