@@ -4,5 +4,9 @@
 pynetdicom>=3.0.0
 pydicom>=3.0.0
 
+# Liste imprimée en PDF (OCR via Tesseract)
+pdfplumber>=0.11.0
+pytesseract>=0.3.10
+
 # Configuration
 PyYAML>=6.0

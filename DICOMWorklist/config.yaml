@@ -10,12 +10,16 @@ server:
   port: 4242
 
 csv:
-  # Chemin vers le fichier CSV Doctolib
-  # Si vide, cherche automatiquement le dernier export dans Downloads
+  # Chemin vers la liste Doctolib (echo.pdf imprimé ou export CSV)
+  # Si vide, prend le plus récent entre echo*.pdf et export_rdv_*.csv dans Downloads
   path: ""
 
   # Filtrer uniquement les RDV échographie/cytoponction thyroïde
   filter_echo_only: true
+
+pdf:
+  # Tesseract (OCR) pour lire la liste imprimée en PDF
+  tesseract_path: "C:\\Program Files\\Tesseract-OCR\\tesseract.exe"
 
 logging:
   # Niveau de log: DEBUG, INFO, WARNING, ERROR

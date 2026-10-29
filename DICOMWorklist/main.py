@@ -18,6 +18,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from doctolib_parser import DoctolibParser, filter_echo_patients, Patient
+from pdf_parser import DoctolibPdfParser, DEFAULT_TESSERACT
 from worklist_server import WorklistServer
 
 
@@ -86,20 +87,21 @@ def load_config(config_path: str = 'config.yaml') -> dict:
     return config
 
 
-def find_latest_csv(downloads_folder: str = None) -> str:
-    """Trouve le dernier fichier CSV Doctolib dans les téléchargements"""
+def find_latest_source(downloads_folder: str = None) -> str:
+    """Trouve la dernière liste Doctolib (PDF imprimé ou export CSV) dans les téléchargements"""
     if not downloads_folder:
         downloads_folder = os.path.expanduser('~/Downloads')
 
-    csv_files = list(Path(downloads_folder).glob('export_rdv_*.csv'))
+    folder = Path(downloads_folder)
+    files = list(folder.glob('echo*.pdf')) + list(folder.glob('export_rdv_*.csv'))
 
-    if not csv_files:
+    if not files:
         return None
 
     # Trier par date de modification (plus récent en premier)
-    csv_files.sort(key=lambda x: x.stat().st_mtime, reverse=True)
+    files.sort(key=lambda x: x.stat().st_mtime, reverse=True)
 
-    return str(csv_files[0])
+    return str(files[0])
 
 
 def print_banner():
@@ -169,25 +171,33 @@ def main():
     logger = setup_logging(config['logging'])
     logger.info("DICOM Worklist Server starting...")
 
-    # Trouver le fichier CSV
+    # Trouver la liste de patients (PDF imprimé ou CSV)
     csv_path = config['csv'].get('path', '')
 
     if not csv_path or not os.path.exists(csv_path):
-        # Chercher le dernier CSV dans Downloads
-        csv_path = find_latest_csv()
+        # Chercher la dernière liste dans Downloads
+        csv_path = find_latest_source()
 
         if not csv_path:
-            logger.error("Aucun fichier CSV Doctolib trouvé!")
-            logger.info("Placez un export CSV Doctolib dans le dossier Téléchargements")
+            logger.error("Aucune liste Doctolib trouvée!")
+            logger.info("Placez echo.pdf (liste imprimée) ou un export CSV Doctolib dans le dossier Téléchargements")
             logger.info("ou spécifiez le chemin dans config.yaml")
             input("\nAppuyez sur Entrée pour quitter...")
             return
 
-    logger.info(f"Fichier CSV: {csv_path}")
+    logger.info(f"Fichier source: {csv_path}")
 
-    # Parser le CSV
-    parser = DoctolibParser(csv_path)
-    all_patients = parser.parse()
+    # Parser la liste
+    if csv_path.lower().endswith('.pdf'):
+        parser = DoctolibPdfParser(csv_path, config.get('pdf', {}).get('tesseract_path', DEFAULT_TESSERACT))
+        all_patients = parser.parse()
+        today = datetime.now().strftime('%Y%m%d')
+        if parser.appointment_date and parser.appointment_date != today:
+            logger.warning(f"Attention: la liste PDF est datée du {parser.appointment_date[6:]}/"
+                           f"{parser.appointment_date[4:6]}/{parser.appointment_date[:4]}, pas d'aujourd'hui")
+    else:
+        parser = DoctolibParser(csv_path)
+        all_patients = parser.parse()
 
     # Filtrer si configuré
     if config['csv'].get('filter_echo_only', True):
