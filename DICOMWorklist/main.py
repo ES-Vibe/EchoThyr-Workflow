@@ -66,6 +66,10 @@ def setup_logging(config: dict):
     root_logger.addHandler(console_handler)
     root_logger.addHandler(file_handler)
 
+    # Lecture du PDF : traces internes trop bavardes pour le log
+    for name in ('pdfminer', 'pdfplumber', 'PIL', 'pytesseract'):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
     return logging.getLogger('DICOMWorklist')
 
 
@@ -136,12 +140,13 @@ def print_patients_summary(patients: list, logger):
 def kill_existing_on_port(port: int):
     """Tue toute instance existante écoutant sur ce port"""
     try:
+        # netstat écrit dans la page de code OEM (cp850 : « ÉTABLI » sur Windows français)
         result = subprocess.run(
             ['netstat', '-ano'],
-            capture_output=True, text=True, timeout=5
+            capture_output=True, timeout=5
         )
         pids = set()
-        for line in result.stdout.splitlines():
+        for line in result.stdout.decode('oem', errors='replace').splitlines():
             if f':{port}' in line and 'LISTENING' in line:
                 parts = line.split()
                 if parts:
