@@ -20,11 +20,11 @@ Cette suite intègre 3 projets complémentaires formant un workflow médical com
 
   1. PLANIFICATION                2. ACQUISITION               3. ARCHIVAGE
   ┌──────────────┐               ┌──────────────┐            ┌──────────────┐
-  │  Doctolib    │   CSV         │ Échographe   │   DICOM    │ DICOMStore   │
-  │  (Export)    │───────►       │   GE Logiq   │   C-STORE  │  (Port 4243) │
+  │  Doctolib    │  echo.pdf     │ Échographe   │   DICOM    │ DICOMStore   │
+  │  (Imprimer)  │───────►       │   GE Logiq   │   C-STORE  │  (Port 4243) │
   └──────────────┘               └──────┬───────┘  ─────────►└──────────────┘
          │                              │                             │
-         │ Parse CSV                    │ DICOM Worklist              │ Export
+         │ OCR PDF                      │ DICOM Worklist              │ Export
          ▼                              │ Query/Retrieve              │ PNG/JPEG
   ┌──────────────┐                     │                             ▼
   │DICOMWorklist │◄────────────────────┘                     ┌──────────────┐
@@ -156,10 +156,12 @@ netsh advfirewall firewall add rule name="DICOM Storage" dir=in action=allow pro
 
 #### Matin - Préparation
 
-1. **Exporter les RDV Doctolib** :
+1. **Imprimer la liste des patients du jour depuis Doctolib** :
    - Connectez-vous à Doctolib Pro
-   - Menu → Agenda → Export
-   - Téléchargez le CSV du jour
+   - Agenda → Imprimer (liste du jour)
+   - Enregistrez le PDF sous `echo.pdf` dans le dossier Téléchargements
+   - Le serveur Worklist lit ce PDF par OCR (Tesseract) au démarrage
+   - L'export CSV (`export_rdv_*.csv`) reste accepté en secours : le fichier le plus récent des deux est utilisé
 
 2. **Démarrer les serveurs DICOM** :
    ```
@@ -209,7 +211,8 @@ Claude/
 ├── DICOMWorklist/              # Serveur Worklist (Doctolib → Échographe)
 │   ├── main.py                 # Point d'entrée
 │   ├── worklist_server.py      # Serveur DICOM MWL
-│   ├── doctolib_parser.py      # Parser CSV Doctolib
+│   ├── pdf_parser.py           # Parser echo.pdf (liste imprimée, OCR)
+│   ├── doctolib_parser.py      # Parser CSV Doctolib (secours)
 │   ├── config.yaml             # Configuration
 │   ├── requirements.txt        # Dépendances Python
 │   ├── Lancer_Worklist.bat     # Lanceur Windows
@@ -280,8 +283,11 @@ server:
   port: 4242                  # Port d'écoute DICOM
 
 csv:
-  path: ""                    # Chemin CSV (auto-détection si vide)
+  path: ""                    # echo.pdf ou CSV (si vide : le plus récent entre echo*.pdf et export_rdv_*.csv dans Téléchargements)
   filter_echo_only: true      # Filtrer uniquement RDV écho
+
+pdf:
+  tesseract_path: "C:\\Program Files\\Tesseract-OCR\\tesseract.exe"  # OCR de echo.pdf
 
 logging:
   level: "INFO"               # DEBUG, INFO, WARNING, ERROR
@@ -417,7 +423,7 @@ logging:
 - **EchoThyr** : OCR sur pixels DICOM bruts (pas de compression JPEG intermédiaire)
 - **EchoThyr** : Attente 20s pour SR (race condition échographe GE)
 - **Worklist** : Anti-doublon automatique au démarrage (kill ancien processus)
-- **Worklist** : Parsing CSV une seule fois au démarrage
+- **Worklist** : Lecture de echo.pdf (ou CSV) une seule fois au démarrage
 - **Logging** : Rotation quotidienne, pas de surcharge I/O
 
 ---

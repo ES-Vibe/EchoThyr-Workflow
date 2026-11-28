@@ -6,12 +6,12 @@ Serveur DICOM Modality Worklist (MWL) permettant de synchroniser les rendez-vous
 
 ```
 ┌─────────────────┐         ┌──────────────────┐         ┌─────────────────┐
-│    Doctolib     │  CSV    │   Ce Serveur     │  DICOM  │  Échographe GE  │
-│   (Export RDV)  │ ──────► │   (Worklist)     │ ◄────── │   Logiq P9      │
+│    Doctolib     │echo.pdf │   Ce Serveur     │  DICOM  │  Échographe GE  │
+│ (Liste imprimée)│ ──────► │   (Worklist)     │ ◄────── │   Logiq P9      │
 └─────────────────┘         └──────────────────┘         └─────────────────┘
 ```
 
-1. Exportez vos RDV depuis Doctolib (fichier CSV)
+1. Imprimez la liste des patients du jour depuis Doctolib en PDF (`echo.pdf`)
 2. Lancez ce serveur sur votre PC
 3. L'échographe interroge le serveur et affiche la liste des patients
 4. Sélectionnez le patient directement sur l'échographe
@@ -40,9 +40,14 @@ server:
   port: 4242            # Port d'écoute
 
 csv:
-  path: ""              # Chemin CSV (auto-détection si vide)
+  path: ""              # echo.pdf ou CSV (auto-détection si vide)
   filter_echo_only: true # Filtrer uniquement les échos
+
+pdf:
+  tesseract_path: "C:\\Program Files\\Tesseract-OCR\\tesseract.exe"
 ```
+
+Le PDF Doctolib ne contient pas de texte extractible : la grille du tableau est repérée puis chaque cellule est lue par OCR. **Tesseract OCR** doit donc être installé sur le PC ([télécharger](https://github.com/UB-Mannheim/tesseract/wiki)).
 
 ### 2. Configuration de l'échographe GE Logiq P9
 
@@ -63,12 +68,13 @@ Cherchez l'adresse IPv4 (ex: 192.168.1.100)
 
 ## Utilisation
 
-### 1. Exporter les RDV depuis Doctolib
+### 1. Imprimer la liste du jour depuis Doctolib
 
 1. Connectez-vous à Doctolib Pro
-2. Allez dans **Agenda** > **Export**
-3. Sélectionnez la date du jour
-4. Téléchargez le fichier CSV
+2. Allez dans **Agenda** > **Imprimer** (liste des patients du jour)
+3. Enregistrez le PDF sous le nom `echo.pdf` dans le dossier **Téléchargements**
+
+Le serveur prend le fichier le plus récent entre `echo*.pdf` et `export_rdv_*.csv`. L'export CSV Doctolib reste donc utilisable en secours.
 
 ### 2. Lancer le serveur
 
@@ -92,7 +98,8 @@ python main.py
 DICOMWorklist/
 ├── main.py                 # Point d'entrée principal
 ├── worklist_server.py      # Serveur DICOM Worklist
-├── doctolib_parser.py      # Parser CSV Doctolib
+├── pdf_parser.py           # Parser echo.pdf (liste imprimée, OCR)
+├── doctolib_parser.py      # Parser CSV Doctolib (secours)
 ├── config.yaml             # Configuration
 ├── requirements.txt        # Dépendances Python
 ├── Lancer_Worklist.bat     # Lanceur Windows
@@ -115,9 +122,10 @@ netsh advfirewall firewall add rule name="DICOM Worklist" dir=in action=allow pr
 
 ### Aucun patient n'apparaît
 
-1. Vérifiez que le fichier CSV est bien dans Downloads
-2. Vérifiez que les RDV sont pour la date du jour
-3. Vérifiez les logs dans `worklist_server.log`
+1. Vérifiez que `echo.pdf` est bien dans Téléchargements (et qu'il est plus récent qu'un éventuel ancien CSV)
+2. Vérifiez que Tesseract est installé : `tesseract --version`
+3. Vérifiez que les RDV sont pour la date du jour
+4. Vérifiez les logs dans `worklist_server.log`
 
 ### Le port 4242 est déjà utilisé
 
